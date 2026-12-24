@@ -1,6 +1,18 @@
 import os
 import re
+import threading
+from flask import Flask
 from telegram.ext import Application, CommandHandler, MessageHandler, filters
+
+# --- FLASK SERVER (Keeps the bot awake on Render) ---
+flask_app = Flask(__name__)
+
+@flask_app.route('/')
+def home():
+    return "Bot is alive and running!"
+
+def run_flask():
+    flask_app.run(host='0.0.0.0', port=8080)
 
 # --- 1. THE MATH CHECKER ---
 def luhn_check(clean_number):
@@ -59,15 +71,18 @@ async def handle_message(update, context):
     else:
         await update.message.reply_text("I didn't see a card number. Try sending a 13 to 19 digit number!")
 
-# --- 5. STARTING THE BOT (CLOUD VERSION) ---
-# This grabs the secret token from the cloud server's "Secret Vault"
+# --- 5. STARTING THE BOT ---
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 
-if not TOKEN:
-    print("ERROR: Token not found in environment variables!")
-else:
-    app = Application.builder().token(TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(MessageHandler(filters.TEXT, handle_message))
-    print("🚀 Cloud Bot is running...")
-    app.run_polling()
+if __name__ == '__main__':
+    # Start the Flask server in the background
+    threading.Thread(target=run_flask).start()
+    
+    if TOKEN:
+        app = Application.builder().token(TOKEN).build()
+        app.add_handler(CommandHandler("start", start))
+        app.add_handler(MessageHandler(filters.TEXT, handle_message))
+        print("🚀 Cloud Bot is running...")
+        app.run_polling()
+    else:
+        print("ERROR: TELEGRAM_BOT_TOKEN not found!")
